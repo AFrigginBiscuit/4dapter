@@ -21,6 +21,7 @@
 #include "SegaController32U4.h"
 #include "Gamepad.h"
 #include "N64_Controller.h"
+#include "Gamecube_Controller.h"
 
 // ATT: 20 chars max (including NULL at the end) according to Arduino source code.
 // Additionally serial number is used to differentiate arduino projects to have different button maps!
@@ -32,6 +33,7 @@ const char *gp_serial = "4DAPTER";
 
 N64Controller       n64_controller;
 N64_status_packet   N64Data;
+GamecubeController  gamecube_controller(4);
 int8_t LeftX = 0;
 int8_t LeftY = 0;
 
@@ -126,7 +128,7 @@ void sendState();
 enum EEPROMIndices { GENESIS_EEPROM };
 
 // Set up USB HID gamepads
-Gamepad_ Gamepad[3];
+Gamepad_ Gamepad[4];
 
 SegaController32U4 controller(GENESIS_EEPROM);
 
@@ -201,6 +203,41 @@ uint32_t  dataMaskSNES[32] =      {0x01,    // B
                                    NODATA,  // NTT No Data
                                    0x800000,// NTT End Comms
                                    };
+
+static int8_t gamecubeAxisToHid(uint8_t value, bool invert)
+{
+  int16_t axis = (int16_t)value - 128;
+  if (invert) axis = -axis;
+  if (axis >= -3 && axis <= 3) return 0;
+  if (axis > 127) axis = 127;
+  if (axis < -128) axis = -128;
+  return (int8_t)axis;
+}
+
+static void updateGamecubeReport(GamepadReport* report)
+{
+  report->buttons = 0;
+  report->X = report->Y = report->Rx = report->Ry = 0;
+  if (!gamecube_controller.read()) return;
+
+  const uint8_t* data = gamecube_controller.report;
+  report->buttons |= (data[0] & 0x01 ? 1UL : 0) << 1;  // A
+  report->buttons |= (data[0] & 0x02 ? 1UL : 0) << 0;  // B
+  report->buttons |= (data[0] & 0x04 ? 1UL : 0) << 2;  // X
+  report->buttons |= (data[0] & 0x08 ? 1UL : 0) << 3;  // Y
+  report->buttons |= (data[0] & 0x10 ? 1UL : 0) << 7;  // Start
+  report->buttons |= (data[1] & 0x10 ? 1UL : 0) << 8;  // Z
+  report->buttons |= ((data[1] & 0x40) || data[6] >= 32 ? 1UL : 0) << 4; // L
+  report->buttons |= ((data[1] & 0x20) || data[7] >= 32 ? 1UL : 0) << 5; // R
+  report->buttons |= (data[1] & 0x08 ? 1UL : 0) << 9;  // D-Up
+  report->buttons |= (data[1] & 0x04 ? 1UL : 0) << 10; // D-Down
+  report->buttons |= (data[1] & 0x01 ? 1UL : 0) << 11; // D-Left
+  report->buttons |= (data[1] & 0x02 ? 1UL : 0) << 12; // D-Right
+  report->X = gamecubeAxisToHid(data[2], false);
+  report->Y = gamecubeAxisToHid(data[3], true);
+  report->Rx = gamecubeAxisToHid(data[4], false);
+  report->Ry = gamecubeAxisToHid(data[5], true);
+}
 
 void setup()
 {
@@ -402,6 +439,7 @@ void loop()
     else if (((currentState & SC_BTN_LEFT) >> SC_BIT_SH_LEFT))    Gamepad[2]._GamepadReport.X = 0x80;
     else                                                          Gamepad[2]._GamepadReport.X |= 0;
 
+  updateGamecubeReport(&Gamepad[3]._GamepadReport);
   sendState();
  }
 }
@@ -429,5 +467,6 @@ void sendState()
   Gamepad[0].send();
   Gamepad[1].send();
   Gamepad[2].send();
+  if (Gamepad[3].isPlugged()) Gamepad[3].send();
   __builtin_avr_delay_cycles(16000);
 }

@@ -1,6 +1,12 @@
 # 4dapter - ALTERNATIVE HID Firmware for MiSTer / PC
 
-The default HID firmware will allow the 4dapter to appear a multiplayer input controller with 3 controller inputs acting as it's own separate player/input (**N64 and Genesis** are combined due to Arduino USB endpoint limitations.)
+This alternative HID firmware exposes four separate gamepads: NES, SNES, Genesis/N64 (combined), and GameCube. The fourth HID interface needs CDC disabled; with the default CDC-enabled AVR core, only the first three gamepads are registered.
+
+### GameCube controller
+
+Connect the GameCube controller DATA line to J4 pin 2 (D4). The bus driver uses open-drain signaling; provide a 1 kΩ pull-up from DATA to J4 pin 5 (3.3 V). Never pull DATA up to 5 V. The N64 controller remains connected to its existing D10 input.
+
+GameCube is reported as a separate HID gamepad with A/B/X/Y, Z, Start, D-pad, L/R triggers, and both analog sticks. L/R are reported as pressed when the analog trigger value reaches the press threshold. Disable CDC as described in the 4-player HID README to expose the fourth HID endpoint.
 
 ## MiSTer - Define Joystick Buttons (Mapping)
 

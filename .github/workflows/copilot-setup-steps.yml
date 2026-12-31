@@ -1,0 +1,16 @@
+name: "Copilot Setup Steps"
+on:
+  workflow_dispatch:
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arduino CLI and AVR core
+        run: |
+          curl -fsSL https://githubusercontent.com | BINDIR=/usr/local/bin sh
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr

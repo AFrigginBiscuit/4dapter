@@ -30,11 +30,15 @@
 
 extern const char* gp_serial;
 
-typedef struct {
+typedef struct __attribute__((packed)) {
   uint32_t buttons : 24;
   int8_t X;
-  int8_t Y;  
+  int8_t Y;
+  int8_t Rx;
+  int8_t Ry;
 } GamepadReport;
+
+static_assert(sizeof(GamepadReport) == 7, "GamepadReport must match the HID descriptor");
 
 
 class Gamepad_ : public PluggableUSBModule
@@ -57,4 +61,8 @@ class Gamepad_ : public PluggableUSBModule
     Gamepad_(void);
     void reset(void);
     void send();
+    bool isPlugged() const { return _plugged; }
+
+  private:
+    bool _plugged;
 };

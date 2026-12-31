@@ -31,6 +31,12 @@ PCB Kits + Fully Assembled units (with firmware of your choice) available on [Ti
 
 See individual README files in firmware folders for more specific instructions on button assignments and firmware configurations.
 
+## GameCube support
+
+GameCube controllers are supported by the default HID, alternative HID, and 4-player HID firmware builds as an additional USB gamepad. The GameCube data line uses the dedicated D4 signal on the board's GameCube header; the existing N64 controller remains on D10. On the board's J4 header, pin 2 is DATA/D4 and pin 5 provides 3.3 V for the data-line pull-up. The HID gamepad report exposes both GameCube sticks, while the L/R analog triggers are reported as buttons when pressed.
+
+The GameCube DATA line is open-drain and requires a 1 kOhm pull-up to the board's 3.3 V rail. Do not connect DATA directly to 5 V. The additional gamepad needs an available USB HID endpoint; follow the firmware-specific README for CDC/endpoint requirements. Single-controller XInput, Switch, and HID-Single profiles continue to combine controller inputs and do not expose GameCube as a separate player.
+
 ## Wiring Diagram
 ![3dapter _ 4dapter Controller Wiring (1)](https://github.com/timville85/4dapter/assets/31223405/84c51645-eefc-4a31-bbe4-704a30f0dd75)
 
