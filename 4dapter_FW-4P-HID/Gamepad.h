@@ -27,12 +27,16 @@
 /** USB serial string reported to the host (see 4dapter_FW-HID.ino). */
 extern const char* usbSerialNumber;
 
-typedef struct
+typedef struct __attribute__((packed))
 {
   uint32_t buttons : 24;
   int8_t X;
   int8_t Y;
+  int8_t Rx;
+  int8_t Ry;
 } GamepadReport;
+
+static_assert(sizeof(GamepadReport) == 7, "GamepadReport must match the HID descriptor");
 
 
 class Gamepad_ : public PluggableUSBModule
@@ -65,5 +69,5 @@ class Gamepad_ : public PluggableUSBModule
   bool _plugged;
 };
 
-/** Four USB HID gamepads (4 endpoints = 4 players). Defined in the main sketch. */
-extern Gamepad_ Gamepad[4];
+/** Five USB HID gamepads (5 endpoints = 5 players). Defined in the main sketch. */
+extern Gamepad_ Gamepad[5];

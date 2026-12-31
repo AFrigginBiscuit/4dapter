@@ -1,23 +1,30 @@
-# 4dapter - 4 Player HID Firmware variation for MiSTer / PC
+# 4dapter - 5 Player HID Firmware variation for MiSTer / PC
 
-This firmware reports **four controller ports as separate USB HID gamepads** (four players on one device):
+This firmware reports **five controller ports as separate USB HID gamepads** (five players on one device):
 
 - **Gamepad 0:** NES  
 - **Gamepad 1:** SNES  
 - **Gamepad 2:** Genesis  
 - **Gamepad 3:** N64  
+- **Gamepad 4:** GameCube
 
-**Recommended for MiSTer:** This 4-endpoint firmware is designed and optimized for MiSTer FPGA devices, where all four controller ports are correctly recognized. For PC or browser use, fewer endpoints may appear (see [Windows](#windows-only-3-controllers-visible-same-firmware-shows-4-on-maclinux) and [browser](#browser-gamepad-api) limitations below).
+**Recommended for MiSTer:** This five-endpoint firmware is designed and optimized for MiSTer FPGA devices. For PC or browser use, fewer endpoints may appear (see [Windows](#windows-may-enumerate-fewer-than-five-controllers) and [browser](#browser-gamepad-api) limitations below).
 
-To get all four endpoints, **CDC (USB serial) must be disabled** at build time. See [Build setup (4 HID endpoints)](#build-setup-4-hid-endpoints) below.
+To get all five endpoints, **CDC (USB serial) must be disabled** at build time. See [Build setup (5 HID endpoints)](#build-setup-5-hid-endpoints) below.
 
-**Windows:** On Windows, only 3 controller endpoints may appear even with correct firmware—this may be a [Windows limitation](#windows-only-3-controllers-visible-same-firmware-shows-4-on-maclinux).
+**Windows:** Windows may enumerate fewer than five controller endpoints even with correct firmware—this may be an operating-system limitation.
 
 ---
 
-## Build Setup (4 HID Endpoints)
+## Build Setup (5 HID Endpoints)
 
-The ATmega32U4 has limited USB endpoints. With serial (CDC) enabled, only three HID gamepads are available and the N64 port will not appear. To get all four gamepads you must build the Arduino AVR core with `CDC_DISABLED`.
+The ATmega32U4 has limited USB endpoints. With serial (CDC) enabled, only three HID gamepads are available; the N64 and GameCube ports will not appear. To get all five gamepads you must build the Arduino AVR core with `CDC_DISABLED`.
+
+### GameCube controller
+
+Connect the GameCube controller DATA line to J4 pin 2 (D4). The bus driver uses open-drain signaling; provide a 1 kΩ pull-up from DATA to J4 pin 5 (3.3 V). Never pull DATA up to 5 V. The N64 controller remains connected to its existing D10 input.
+
+The GameCube gamepad exposes A/B/X/Y, Z, Start, D-pad, L/R triggers, and both analog sticks. L/R are reported as pressed when the analog trigger value reaches the press threshold.
 
 ### 1. Copy `platform.local.txt` into the AVR platform folder
 
@@ -31,7 +38,7 @@ Example (your path may differ by OS or Arduino version):
 - **Windows:** `%LOCALAPPDATA%\Arduino15\packages\arduino\hardware\avr\1.8.7\`
 - **Linux:** `~/.arduino15/packages/arduino/hardware/avr/1.8.7/`
 
-**If you build on multiple computers (e.g. Mac and Windows), you must add `platform.local.txt` and clear the build cache on each machine.** Otherwise you may see 4 controller endpoints on one and only 3 on the other, because the firmware was compiled with different options (CDC on vs off).
+**If you build on multiple computers (e.g. Mac and Windows), you must add `platform.local.txt` and clear the build cache on each machine.** Otherwise you may see fewer than five controller endpoints because the firmware was compiled with different options (CDC on vs off).
 
 Copy the **`platform.local.txt`** from this folder into that AVR folder (so the file sits next to `platform.txt`).
 
@@ -43,7 +50,7 @@ The IDE may still use an old core built without `-DCDC_DISABLED`. After adding `
 2. Delete the build cache folder (its path appears in the verbose compile output as **“-build-cache ...”**).
 3. Reopen the IDE, open this sketch, and run **Sketch → Verify/Compile**.
 
-In the verbose log you should see **`-DCDC_DISABLED`** when the core is compiled. Then all four HID gamepads (including N64) will register.
+In the verbose log you should see **`-DCDC_DISABLED`** when the core is compiled. Then all five HID gamepads (including N64 and GameCube) can register.
 
 ### 3. Uploading (no serial port)
 
@@ -54,40 +61,40 @@ With CDC disabled, the board no longer appears as a serial port. To upload:
 
 ---
 
-## Windows: only 3 controllers visible (same firmware shows 4 on Mac/Linux)
+## Windows may enumerate fewer than five controllers
 
-If the **same 4dapter hardware** (with 4-endpoint firmware already flashed) shows **4 controller endpoints on macOS or Linux** but only **3 on Windows**, this appears to be a **Windows limitation**, not a firmware bug.
+If the firmware exposes all five gamepads on another operating system but Windows shows fewer, this may be a **Windows limitation**, not a firmware bug.
 
-The device correctly reports 4 HID interfaces and 4 endpoints (verified with USBView: `bNumInterfaces = 4`, `wTotalLength` validated, all 4 interface and endpoint descriptors present). Windows’ USB composite parent driver (Usbccgp.sys) and HID stack only create 3 child devices for the 4 interfaces. IADs were tried but reverted—`bInterfaceCount=1` is invalid per USB spec and did not resolve the issue. The firmware uses plain interface descriptors and is spec-compliant.
+The firmware registers one HID interface per gamepad when USB endpoints are available. Windows’ USB composite parent driver and HID stack may expose fewer controller instances. Verify enumeration with USBView or USB Device Tree Viewer before troubleshooting the controller protocol.
 
 **Things to try on Windows (may or may not help):**
 
 1. **Device Manager** — Expand **Human Interface Devices** and **Universal Serial Bus devices**. Check how many 4dapter entries appear and whether any show a yellow warning.
 2. **USB port** — Plug directly into a **motherboard USB port** (not a hub).
 3. **Driver** — If an interface appears under **Other devices** or with a warning, try **Update driver** → **Let me pick** → **HID-compliant game controller** or **USB Input Device**.
-4. **Verify descriptor** — Use [USBView](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usbview-example) or [USB Device Tree Viewer](https://www.uwe-sieber.de/usbtreeview.html). If `bNumInterfaces = 4` and all 4 interfaces/endpoints are present with no errors, the firmware is correct; the limitation is in Windows’ enumeration.
+4. **Verify descriptor** — Use [USBView](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usbview-example) or [USB Device Tree Viewer](https://www.uwe-sieber.de/usbtreeview.html). Check the interface and endpoint counts before troubleshooting the controller protocol.
 
 ### Browser (Gamepad API)
 
 In browser gamepad testers (e.g. [Hardware Tester](https://hardwaretester.com/gamepad)) using the Gamepad API:
 
-- **Chrome on macOS:** Only **1** controller may appear. The 4dapter is one USB composite device; Chrome on Mac often exposes a single gamepad slot per device, so only one of the four ports is visible.
-- **Chrome on Windows:** **3** controllers typically appear, matching the 3 HID interfaces that Windows enumerates for this device.
+- **Chrome on macOS:** Only **1** controller may appear. The 4dapter is one USB composite device; Chrome on Mac often exposes a single gamepad slot per device.
+- **Chrome on Windows:** **3** controllers may appear even when the firmware registers five HID interfaces.
 
 This is browser/OS behavior, not a firmware bug. Click on the page (user gesture) and press a button on a connected port so the browser can detect the controller.
 
 ### Custom descriptor with IADs (reference)
 
-IADs group **two or more** interfaces into one function; `bInterfaceCount` must be &gt; 1 per USB spec. With one interface per gamepad, IAD cannot be used correctly—each IAD would need `bInterfaceCount=1`, which USBView flags as an error. This section documents the format for reference only. Each interface remains **HID** (`bInterfaceClass = 0x03`). Each interface keeps `bInterfaceClass = 0x03` (HID); the IAD is an extra descriptor that *precedes* each interface and tells the host “the following interface(s) form one function.” That helps Windows’ composite driver create one PDO per gamepad. The host still loads the standard HID driver for each interface; games and apps still see four HID game controllers.
+IADs group **two or more** interfaces into one function; `bInterfaceCount` must be &gt; 1 per USB spec. With one interface per gamepad, IAD cannot be used correctly—each IAD would need `bInterfaceCount=1`, which USBView flags as an error. This section documents the format for reference only. Each interface remains **HID** (`bInterfaceClass = 0x03`). Each interface keeps `bInterfaceClass = 0x03` (HID); the IAD is an extra descriptor that *precedes* each interface and tells the host “the following interface(s) form one function.” That helps Windows’ composite driver create one PDO per gamepad. The host still loads the standard HID driver for each interface; games and apps still see five HID game controllers.
 
 **Current layout (no IAD):**  
-For each of the four gamepads, the configuration descriptor contains:
+For each of the five gamepads, the configuration descriptor contains:
 
 1. **Interface descriptor** (9 bytes) — `bInterfaceClass = 0x03` (HID), one interface, one endpoint.
 2. **HID descriptor** (class-specific) — report descriptor length, etc.
 3. **Endpoint descriptor** (7 bytes) — interrupt IN.
 
-So today: `[Interface][HID][Endpoint]` × 4. No IAD.
+So today: `[Interface][HID][Endpoint]` × 5. No IAD.
 
 **With IAD (custom descriptor):**  
 Before each of those blocks you prepend an **IAD** (8 bytes) that describes “one function = one HID interface”:
@@ -96,14 +103,14 @@ Before each of those blocks you prepend an **IAD** (8 bytes) that describes “o
 |--------|-------------------|----------------------|----------------------------------|
 | 0      | bLength           | 8                    | IAD size                         |
 | 1      | bDescriptorType   | 0x0B                 | INTERFACE_ASSOCIATION            |
-| 2      | bFirstInterface   | 0, 1, 2, or 3        | Interface number for this pad    |
+| 2      | bFirstInterface   | 0, 1, 2, 3, or 4    | Interface number for this pad    |
 | 3      | bInterfaceCount   | 1                    | One interface in this function   |
 | 4      | bFunctionClass    | 0x03                 | HID                              |
 | 5      | bFunctionSubClass | 0x00                 | No subclass                      |
 | 6      | bFunctionProtocol | 0x00                 | No protocol                       |
 | 7      | iFunction         | 0                    | No string (or index if you add one) |
 
-So each gamepad’s block becomes: **`[IAD][Interface][HID][Endpoint]`**. The Interface descriptor is unchanged: still class 0x03 (HID), so the device still reports as a HID device. Only the configuration descriptor gains four 8-byte IADs; the rest (HID report descriptor, endpoints, behavior) stays the same.
+So each gamepad’s block becomes: **`[IAD][Interface][HID][Endpoint]`**. The Interface descriptor is unchanged: still class 0x03 (HID), so the device still reports as a HID device. Only the configuration descriptor gains five 8-byte IADs; the rest (HID report descriptor, endpoints, behavior) stays the same.
 
 **Example IAD bytes for interface 0 (NES):**  
 `08 0B 00 01 03 00 00 00`
@@ -115,12 +122,12 @@ So each gamepad’s block becomes: **`[IAD][Interface][HID][Endpoint]`**. The In
 - `03 00 00` = HID, no subclass, no protocol  
 - `00` = iFunction 0  
 
-For interfaces 1–3 you’d use `08 0B 01 01 03 00 00 00`, `08 0B 02 01 03 00 00 00`, `08 0B 03 01 03 00 00 00`.
+For interfaces 1–4 you’d use `08 0B 01 01 03 00 00 00`, `08 0B 02 01 03 00 00 00`, `08 0B 03 01 03 00 00 00`, `08 0B 04 01 03 00 00 00`.
 
 **Optional device descriptor change:**  
 Some hosts expect composite devices that use IADs to use device class **EFh** (Miscellaneous), subclass **02h** (Common Class), protocol **01h** (Interface Association). That is a device-level hint that IADs are present; the interfaces remain HID (0x03). If you implement a fully custom descriptor set, you can set `bDeviceClass=0x00` (composite) as today, or `0xEF/0x02/0x01` if you want to follow that convention.
 
-**Summary:** A custom descriptor that adds IADs would still report four HID interfaces; only the configuration descriptor layout changes. The device would still be a standard HID gamepad device to the host and to games.
+**Summary:** A custom descriptor that adds IADs would still report five HID interfaces; only the configuration descriptor layout changes. The device would still be a standard HID gamepad device to the host and to games.
 
 ---
 
@@ -216,7 +223,7 @@ If you use the [mapping steps](#mister---define-joystick-buttons-mapping) above 
 
 ## RetroArch Port Binding
 
-The 4dapter appears as one USB device with four controller indices. In RetroArch, set **Settings → Input → Port 1 Binds → Device Index** and choose the index for the port you want (e.g. #4 for N64, #1–#3 for NES/SNES/Genesis). Save; it applies per game, core, or content directory.
+The 4dapter appears as one USB device with five controller indices. In RetroArch, set **Settings → Input → Port 1 Binds → Device Index** and choose the index for the port you want (#1–#4 for NES/SNES/Genesis/N64, #5 for GameCube). Save; it applies per game, core, or content directory.
 
 - https://retropie.org.uk/forum/topic/26681/port-binds/
 - https://retropie.org.uk/docs/RetroArch-Configuration/#core-input-remapping
@@ -225,9 +232,9 @@ The 4dapter appears as one USB device with four controller indices. In RetroArch
 
 ## Install Instructions
 
-### 1. Complete build setup (4 HID endpoints)
+### 1. Complete build setup (5 HID endpoints)
 
-Follow [Build Setup (4 HID endpoints)](#build-setup-4-hid-endpoints) above: copy **`platform.local.txt`** into the AVR platform folder and clear the build cache.
+Follow [Build Setup (5 HID endpoints)](#build-setup-5-hid-endpoints) above: copy **`platform.local.txt`** into the AVR platform folder and clear the build cache.
 
 ### 2. Board and upload
 
